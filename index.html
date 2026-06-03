@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Minimalist Gallery</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 25%, #16213e 50%, #0f0f23 75%, #0a0a0a 100%);
+            background-size: 400% 400%;
+            animation: gradientShift 20s ease infinite;
+        }
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        #canvas-container {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 1;
+        }
+        #loading {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 50;
+            color: rgba(255,255,255,0.8);
+            font-size: 1.5rem;
+            font-weight: 300;
+            letter-spacing: 0.1em;
+            animation: pulse 2s ease-in-out infinite;
+            pointer-events: none;
+            transition: opacity 0.8s ease;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 1; }
+        }
+        .ui-overlay {
+            position: fixed;
+            z-index: 20;
+            pointer-events: none;
+        }
+        .bottom-info {
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255,255,255,0.5);
+            font-size: 0.85rem;
+            font-weight: 300;
+            letter-spacing: 0.05em;
+            background: rgba(255,255,255,0.05);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 10px 24px;
+            border-radius: 30px;
+            border: 1px solid rgba(255,255,255,0.08);
+            transition: all 0.3s ease;
+        }
+        .bottom-info:hover {
+            background: rgba(255,255,255,0.1);
+            color: rgba(255,255,255,0.7);
+        }
+        .auto-rotate-btn {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 20;
+            background: rgba(255,255,255,0.08);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255,255,255,0.12);
+            color: rgba(255,255,255,0.7);
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-size: 0.85rem;
+            font-weight: 400;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .auto-rotate-btn:hover {
+            background: rgba(255,255,255,0.15);
+            border-color: rgba(255,255,255,0.25);
+            color: rgba(255,255,255,0.9);
+            transform: translateY(-2px);
+        }
+        .auto-rotate-btn.active {
+            background: rgba(59, 130, 246, 0.2);
+            border-color: rgba(59, 130, 246, 0.4);
+            color: rgba(147, 197, 253, 0.9);
+        }
+        .auto-rotate-btn .indicator {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.3);
+            transition: all 0.3s ease;
+        }
+        .auto-rotate-btn.active .indicator {
+            background: rgba(147, 197, 253, 0.9);
+            box-shadow: 0 0 8px rgba(147, 197, 253, 0.5);
+        }
+        .detail-card {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            z-index: 100;
+            background: rgba(20, 20, 30, 0.7);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 0;
+            max-width: 480px;
+            width: 90%;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+        }
+        .detail-card.open {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translate(-50%, -50%) scale(1);
+        }
+        .detail-card img {
+            width: 100%;
+            height: 280px;
+            object-fit: cover;
+            display: block;
+        }
+        .detail-card .card-content {
+            padding: 28px;
+        }
+        .detail-card h2 {
+            color: rgba(255,255,255,0.95);
+            font-size: 1.5rem;
+            font-weight: 500;
+            margin-bottom: 12px;
+            letter-spacing: 0.02em;
+        }
+        .detail-card p {
+            color: rgba(255,255,255,0.6);
+            font-size: 0.95rem;
+            line-height: 1.7;
+            font-weight: 300;
+        }
+        .detail-card .close-btn {
+            position: absolute;
+            top: 16px; right: 16px;
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            background: rgba(0,0,0,0.4);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: rgba(255,255,255,0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 1.2rem;
+        }
+        .detail-card .close-btn:hover {
+            background: rgba(0,0,0,0.6);
+            transform: rotate(90deg);
+        }
+        .card-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(4px);
+            z-index: 90;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        .card-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .gallery-title {
+            position: fixed;
+            top: 32px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+            color: rgba(255,255,255,0.3);
+            font-size: 0.75rem;
+            font-weight: 400;
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+            pointer-events: none;
+        }
+    </style>
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<base target="_blank">
+</head>
+<body>
+    <div class="gallery-title">Minimalist Gallery</div>
+
+    <div id="loading">Loading gallery...</div>
+
+    <div id="canvas-container"></div>
+
+    <div class="ui-overlay bottom-info">
+        Drag to rotate &middot; Click painting to enlarge
+    </div>
+
+    <button class="auto-rotate-btn" id="autoRotateBtn" onclick="toggleAutoRotate()">
+        <span class="indicator"></span>
+        Auto-rotate
+    </button>
+
+    <div class="card-overlay" id="cardOverlay" onclick="closeDetail()"></div>
+
+    <div class="detail-card" id="detailCard">
+        <div class="close-btn" onclick="closeDetail()">&times;</div>
+        <img id="cardImage" src="" alt="">
+        <div class="card-content">
+            <h2 id="cardTitle">Title</h2>
+            <p id="cardDesc">Description</p>
+        </div>
+    </div>
+
+    <script>
+        // Gallery data
+        const galleryData = [
+            {
+                title: "Ethereal Silence",
+                desc: "A contemplative exploration of negative space and light, where silence becomes a tangible presence. The interplay of soft gradients invites the viewer into a meditative state.",
+                color: "#e8d5c4",
+                accent: "#d4a574",
+                image: "ei.jpg"
+            },
+            {
+                title: "Geometric Dawn",
+                desc: "Sharp lines meet organic curves in this study of form and contrast. The composition balances rigid structure with fluid motion, symbolizing the harmony of opposites.",
+                color: "#c4d4e8",
+                accent: "#74a5d4",
+                image: "ei.jpg"
+            },
+            {
+                title: "Crimson Void",
+                desc: "Deep crimson dissolves into darkness, creating an immersive abyss that challenges perception. The piece evokes both warmth and the infinite mystery of empty space.",
+                color: "#e8c4c4",
+                accent: "#d47474",
+                image: "two.jpg"
+            },
+            {
+                title: "Azure Drift",
+                desc: "Cool tones flow like water across the canvas, capturing the ephemeral nature of memory. Each shade represents a fleeting moment preserved in pigment and light.",
+                color: "#c4e8e0",
+                accent: "#74d4b8",
+                image: "three.jpg"
+            },
+            {
+                title: "Golden Haze",
+                desc: "Warm amber tones suffuse the composition with a nostalgic glow. The minimalist approach strips away distraction, leaving only the essential warmth of human connection.",
+                color: "#e8e0c4",
+                accent: "#d4c074",
+                 image: "habe.jpg"
+            },
+            {
+                title: "Obsidian Flow",
+                desc: "Dark surfaces reflect hidden depths, where subtle textures reveal themselves upon closer inspection. A meditation on the complexity hidden within apparent simplicity.",
+                color: "#c4c8e8",
+                accent: "#8a74d4",
+                 image: "mika.jpg"
+            },
+            {
+                title: "Verdant Whisper",
+                desc: "Soft greens emerge from shadow like new growth breaking through soil. The piece celebrates renewal and the quiet persistence of life in unexpected places.",
+                color: "#c4e8c8",
+                accent: "#74d480",
+                 image: "ich.jpg"
+            },
+            {
+                title: "Rose Meridian",
+                desc: "Delicate pink tones trace invisible lines of force across the surface. The composition suggests both fragility and strength, like the first light of dawn.",
+                color: "#e8c4d4",
+                accent: "#d4749e",
+                 image: "three.jpg"
+                
+            }
+        ];
+
+        // Three.js setup
+        let scene, camera, renderer;
+        let galleryGroup;
+        let paintings = [];
+        let raycaster, mouse;
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        let targetRotation = 0;
+        let currentRotation = 0;
+        let autoRotate = false;
+        let autoRotateSpeed = 0.002;
+        let hoveredPainting = null;
+
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            // Scene
+            scene = new THREE.Scene();
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 0, 12);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Raycaster
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+            scene.add(ambientLight);
+
+            const spotLight = new THREE.SpotLight(0xffffff, 0.8);
+            spotLight.position.set(0, 15, 10);
+            spotLight.angle = Math.PI / 4;
+            spotLight.penumbra = 0.5;
+            spotLight.castShadow = true;
+            spotLight.shadow.mapSize.width = 1024;
+            spotLight.shadow.mapSize.height = 1024;
+            scene.add(spotLight);
+
+            const fillLight = new THREE.DirectionalLight(0x8899cc, 0.3);
+            fillLight.position.set(-5, 0, 5);
+            scene.add(fillLight);
+
+            const rimLight = new THREE.DirectionalLight(0xffaa88, 0.2);
+            rimLight.position.set(5, -5, -5);
+            scene.add(rimLight);
+
+            // Create gallery
+            createGallery();
+
+            // Event listeners
+            window.addEventListener('resize', onWindowResize);
+            renderer.domElement.addEventListener('mousedown', onMouseDown);
+            renderer.domElement.addEventListener('mousemove', onMouseMove);
+            renderer.domElement.addEventListener('mouseup', onMouseUp);
+            renderer.domElement.addEventListener('click', onClick);
+            renderer.domElement.addEventListener('touchstart', onTouchStart, { passive: false });
+            renderer.domElement.addEventListener('touchmove', onTouchMove, { passive: false });
+            renderer.domElement.addEventListener('touchend', onTouchEnd);
+
+            // Hide loading
+            setTimeout(() => {
+                document.getElementById('loading').style.opacity = '0';
+            }, 800);
+
+            animate();
+        }
+
+        function createTextureFromData(data, index) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 640;
+            const ctx = canvas.getContext('2d');
+
+            // Background gradient
+            const grad = ctx.createLinearGradient(0, 0, 512, 640);
+            grad.addColorStop(0, data.color);
+            grad.addColorStop(1, adjustColor(data.color, -30));
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 512, 640);
+
+            // Abstract shapes
+            ctx.globalAlpha = 0.15;
+            for (let i = 0; i < 5; i++) {
+                ctx.beginPath();
+                const x = 100 + Math.random() * 312;
+                const y = 100 + Math.random() * 440;
+                const r = 40 + Math.random() * 100;
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fillStyle = data.accent;
+                ctx.fill();
+            }
+
+            // Lines
+            ctx.globalAlpha = 0.2;
+            ctx.strokeStyle = data.accent;
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 3; i++) {
+                ctx.beginPath();
+                ctx.moveTo(Math.random() * 512, Math.random() * 640);
+                ctx.lineTo(Math.random() * 512, Math.random() * 640);
+                ctx.stroke();
+            }
+
+            // Subtle noise texture overlay
+            ctx.globalAlpha = 0.03;
+            for (let i = 0; i < 2000; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? '#fff' : '#000';
+                ctx.fillRect(Math.random() * 512, Math.random() * 640, 2, 2);
+            }
+
+            // Frame
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(4, 4, 504, 632);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            return texture;
+        }
+
+        function adjustColor(hex, amount) {
+            const num = parseInt(hex.replace('#', ''), 16);
+            const r = Math.max(0, Math.min(255, (num >> 16) + amount));
+            const g = Math.max(0, Math.min(255, ((num >> 8) & 0x00FF) + amount));
+            const b = Math.max(0, Math.min(255, (num & 0x0000FF) + amount));
+            return `rgb(${r},${g},${b})`;
+        }
+
+        function createGallery() {
+            galleryGroup = new THREE.Group();
+            scene.add(galleryGroup);
+
+            const count = galleryData.length;
+            const radius = 7;
+            const angleStep = (Math.PI * 2) / count;
+
+            galleryData.forEach((data, i) => {
+                const angle = i * angleStep;
+                const x = Math.cos(angle) * radius;
+                const z = Math.sin(angle) * radius;
+
+                // Frame
+                const frameGeometry = new THREE.BoxGeometry(2.2, 2.8, 0.15);
+                const frameMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x2a2a2a,
+                    roughness: 0.3,
+                    metalness: 0.6
+                });
+                const frame = new THREE.Mesh(frameGeometry, frameMaterial);
+                frame.position.set(x, 0, z);
+                frame.lookAt(0, 0, 0);
+                frame.castShadow = true;
+                frame.receiveShadow = true;
+
+                // Canvas
+                const canvasGeometry = new THREE.PlaneGeometry(2, 2.6);
+                const textureLoader = new THREE.TextureLoader();
+
+const texture = data.image
+    ? textureLoader.load(data.image)
+    : createTextureFromData(data, i);
+                const canvasMaterial = new THREE.MeshStandardMaterial({
+                    map: texture,
+                    roughness: 0.8,
+                    metalness: 0.1
+                });
+                const canvas = new THREE.Mesh(canvasGeometry, canvasMaterial);
+                canvas.position.set(x, 0, z);
+                canvas.lookAt(0, 0, 0);
+                canvas.position.add(canvas.getWorldDirection(new THREE.Vector3()).multiplyScalar(0.08));
+
+                // Store reference
+                canvas.userData = { index: i, originalZ: canvas.position.z };
+                frame.userData = { index: i };
+
+                galleryGroup.add(frame);
+                galleryGroup.add(canvas);
+                paintings.push({ frame, canvas, data, angle });
+            });
+
+            // Floor reflection plane
+            const floorGeometry = new THREE.PlaneGeometry(30, 30);
+            const floorMaterial = new THREE.MeshStandardMaterial({
+                color: 0x111111,
+                roughness: 0.1,
+                metalness: 0.8,
+                transparent: true,
+                opacity: 0.3
+            });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = -3;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Particles
+            const particleCount = 200;
+            const particleGeometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            for (let i = 0; i < particleCount * 3; i++) {
+                positions[i] = (Math.random() - 0.5) * 25;
+            }
+            particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const particleMaterial = new THREE.PointsMaterial({
+                color: 0xffffff,
+                size: 0.03,
+                transparent: true,
+                opacity: 0.4
+            });
+            const particles = new THREE.Points(particleGeometry, particleMaterial);
+            scene.add(particles);
+        }
+
+        function onMouseDown(event) {
+            isDragging = true;
+            previousMousePosition = { x: event.clientX, y: event.clientY };
+        }
+
+        function onMouseMove(event) {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            if (isDragging) {
+                const deltaX = event.clientX - previousMousePosition.x;
+                targetRotation += deltaX * 0.005;
+                previousMousePosition = { x: event.clientX, y: event.clientY };
+            }
+
+            checkHover();
+        }
+
+        function onMouseUp() {
+            isDragging = false;
+        }
+
+        function onTouchStart(event) {
+            if (event.touches.length === 1) {
+                isDragging = true;
+                previousMousePosition = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+            }
+        }
+
+        function onTouchMove(event) {
+            event.preventDefault();
+            if (isDragging && event.touches.length === 1) {
+                const deltaX = event.touches[0].clientX - previousMousePosition.x;
+                targetRotation += deltaX * 0.005;
+                previousMousePosition = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+            }
+        }
+
+        function onTouchEnd() {
+            isDragging = false;
+        }
+
+        function onClick(event) {
+            if (isDragging) return;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(galleryGroup.children);
+
+            for (let intersect of intersects) {
+                if (intersect.object.userData.index !== undefined) {
+                    const index = intersect.object.userData.index;
+                    openDetail(index);
+                    break;
+                }
+            }
+        }
+
+        function checkHover() {
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(galleryGroup.children);
+
+            let found = false;
+            for (let intersect of intersects) {
+                if (intersect.object.userData.index !== undefined) {
+                    const index = intersect.object.userData.index;
+                    if (hoveredPainting !== index) {
+                        hoveredPainting = index;
+                        document.body.style.cursor = 'pointer';
+                    }
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found && hoveredPainting !== null) {
+                hoveredPainting = null;
+                document.body.style.cursor = 'default';
+            }
+        }
+
+        function toggleAutoRotate() {
+            autoRotate = !autoRotate;
+            const btn = document.getElementById('autoRotateBtn');
+            if (autoRotate) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        }
+
+        function openDetail(index) {
+            const data = galleryData[index];
+            document.getElementById('cardTitle').textContent = data.title;
+            document.getElementById('cardDesc').textContent = data.desc;
+
+document.getElementById('cardImage').src = data.image;
+
+            document.getElementById('cardOverlay').classList.add('open');
+            document.getElementById('detailCard').classList.add('open');
+        }
+
+        function closeDetail() {
+            document.getElementById('cardOverlay').classList.remove('open');
+            document.getElementById('detailCard').classList.remove('open');
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Smooth rotation
+            if (autoRotate) {
+                targetRotation += autoRotateSpeed;
+            }
+            currentRotation += (targetRotation - currentRotation) * 0.05;
+            galleryGroup.rotation.y = currentRotation;
+
+            // Hover effect
+            paintings.forEach((p, i) => {
+                const targetScale = (hoveredPainting === i) ? 1.08 : 1;
+                p.canvas.scale.x += (targetScale - p.canvas.scale.x) * 0.1;
+                p.canvas.scale.y += (targetScale - p.canvas.scale.y) * 0.1;
+                p.frame.scale.x += (targetScale - p.frame.scale.x) * 0.1;
+                p.frame.scale.y += (targetScale - p.frame.scale.y) * 0.1;
+
+                // Slight float animation
+                const time = Date.now() * 0.001;
+                p.canvas.position.y = Math.sin(time + i) * 0.05;
+                p.frame.position.y = Math.sin(time + i) * 0.05;
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        // Initialize
+        init();
+    </script>
+</body>
+</html>
